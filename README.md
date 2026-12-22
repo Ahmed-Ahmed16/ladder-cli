@@ -19,7 +19,14 @@ For local work, run this from the repo root:
 pip install -e .
 ```
 
-Commands:
+## Navigation
+
+- For a new command, start with [the CLI](src/ladder/cli.py) and [its tests](tests/test_cli.py).
+- For task registration, check [the writer](src/ladder/add.py), [the configuration reader](src/ladder/config.py) and [round-trip tests](tests/test_add.py).
+- For a stale installed skill, compare [the packaged instructions](src/ladder/skill/SKILL.md) with [the installer](src/ladder/setup.py) and [its tests](tests/test_setup.py).
+- For PR checks, distinguish [status](src/ladder/prstatus.py) from [review waiting](src/ladder/review.py).
+
+## Commands
 
 ```console
 ladder help
