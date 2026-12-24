@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 import sys
+import threading
 import time
 import traceback
 from typing import Callable, TextIO
@@ -276,4 +277,33 @@ def main(argv, context) -> int:
 def run():
     agent, reason = agent_mode(os.environ, sys.stdout.isatty())
     context = Context(Runner(sys.stdout), sys.stdout, sys.stderr, agent=agent, mode_reason=reason)
-    sys.exit(main(sys.argv[1:], context))
+    argv = sys.argv[1:]
+    job = argv[1:] if argv[:1] == ["--human"] else argv
+    heavy = os.environ.pop("LADDER_HEAVY", "0")
+    if heavy not in ("0", "1"):
+        sys.exit("ladder: LADDER_HEAVY must be 0 or 1")
+    task = job and job[0] not in (*config.CORE_JOBS, "-h", "--help")
+    if heavy == "1" and (task or job == ["gates"]):
+        from .coordination import acquire, job_timeout, stop_owned_job
+        try:
+            limit = job_timeout()
+            if not acquire():
+                print("ladder: heavy slot busy", file=sys.stderr)
+                sys.exit(75)
+            context.runner.stop_job = stop_owned_job
+        except (ValueError, OSError) as error:
+            sys.exit(f"ladder: cannot coordinate heavy job: {plain(str(error))}")
+        except KeyboardInterrupt:
+            sys.exit(130)
+        # Read runner.out when the timer fires, because each run replaces it with its log.
+        timer = threading.Timer(limit, lambda: stop_owned_job(limit, context.runner.out, "job timeout"))
+        timer.daemon = True
+        timer.start()
+        try:
+            code = main(argv, context)
+        finally:
+            # If the timer already fired, join waits for its exit 124.
+            timer.cancel()
+            timer.join()
+        sys.exit(code)
+    sys.exit(main(argv, context))

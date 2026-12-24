@@ -129,6 +129,7 @@ def expire_step(child, expired):
 class Runner:
     def __init__(self, out):
         self.out = out
+        self.stop_job = None
 
     def _argv(self, argv, cwd=None):
         print("$ " + redact(shlex.join(argv)).replace("\n", "\\n"), file=self.out, flush=True)
@@ -170,7 +171,12 @@ class Runner:
             with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True, encoding="utf-8", errors="replace", cwd=cwd, **options) as child:
                 expired = threading.Event()
-                timer = threading.Timer(seconds, expire_step, args=(child, expired)) if seconds is not None else None
+                timer = None
+                if seconds is not None:
+                    if self.stop_job:
+                        timer = threading.Timer(seconds, self.stop_job, args=(seconds, self.out))
+                    else:
+                        timer = threading.Timer(seconds, expire_step, args=(child, expired))
                 if timer is not None:
                     timer.start()
                 try:

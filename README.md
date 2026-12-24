@@ -26,6 +26,18 @@ pip install -e .
 - For a stale installed skill, compare [the packaged instructions](src/ladder/skill/SKILL.md) with [the installer](src/ladder/setup.py) and [its tests](tests/test_setup.py).
 - For PR checks, distinguish [status](src/ladder/prstatus.py) from [review waiting](src/ladder/review.py).
 
+## Local coordination pilot on Windows
+
+Use one CLI and keep each project's commands in its own `ladder.toml`. Set these variables for one invocation only.
+
+- `LADDER_HEAVY=1` opts a task or gates run into one shared slot for the current Windows session. The username does not change the slot. Default is off. Help, list and gate previews bypass the slot.
+- `LADDER_WAIT` limits waiting in seconds. Default is 60. Zero means check immediately. Busy exits 75 before the task starts. Wait time does not count toward the 2 limits below.
+- `LADDER_JOB_TIMEOUT` limits the whole opted-in job in seconds, across all steps. Default is 600. The time starts when the job gets the slot. The value must be more than 0 and at most 4294967. A bad value exits 1 before the job waits or starts.
+- `LADDER_TIMEOUT` stays an optional limit for each step. The first limit reached stops the job and its local children. Timeout exits 124.
+- Windows groups the CLI and its local children in a job. Terminating the CLI ends those processes, including a child holding a pipe open. Use this only for short-lived tasks. Keep separate cleanup for files, remote services, Docker and WSL.
+
+Other commands can still overlap. A single job can use all available CPU. No daemon, priority queue or CPU quota is installed.
+
 ## Commands
 
 ```console
